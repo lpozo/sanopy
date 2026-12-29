@@ -508,3 +508,33 @@ def test_unicode_decode_error(tmp_path) -> None:
     idx, info = SourceAnalyzer.find_context_bounds(test_file, 1)
     assert idx == 0
     assert "unknown context" in info
+
+
+@pytest.mark.parametrize(
+    "line_end, expected",
+    [
+        pytest.param(None, "b = 2", id="open-ended"),
+        pytest.param(3, "b = 2\nc = 3", id="explicit-end"),
+    ],
+)
+def test_cached_linter_context_line_end(tmp_path, line_end, expected) -> None:
+    """With a cache, the snippet honours an optional line_end."""
+    test_file = _write(tmp_path, "test.py", "a = 1\nb = 2\nc = 3\n")
+
+    raw, _, _ = get_linter_context(
+        test_file, 2, line_end, 0, cache=ContentCache()
+    )
+
+    assert raw == expected
+
+
+def test_cached_linter_context_reuses_fallback_lookup(tmp_path) -> None:
+    """Repeated lookups in an unparseable file hit the fallback cache."""
+    test_file = _write(tmp_path, "test.py", "def broken(:\n    pass\n")
+    cache = ContentCache()
+
+    first = get_linter_context(test_file, 2, cache=cache)
+    second = get_linter_context(test_file, 2, cache=cache)
+
+    assert first == second
+    assert first[2] == "in def broken"
