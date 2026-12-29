@@ -61,7 +61,9 @@ sanopy init --only ruff,mypy --no-install
 ```
 
 `init` installs any selected linter that is not already available, into
-the same environment Sanopy runs from. The interactive flow asks first;
+the same environment Sanopy runs from. It prints that interpreter
+(`Target environment: ...`) before installing, so a global or pipx
+install target is visible. The interactive flow asks first;
 the non-interactive flow just does it, so pass `--no-install` if your
 pipeline manages dependencies itself. `init` exits `2` if an install
 fails, so a following `scan` will not run against a half-built

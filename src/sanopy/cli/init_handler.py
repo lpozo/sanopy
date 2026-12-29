@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING
 
 import click
@@ -313,6 +314,7 @@ def _prompt_install_missing_linters(config: Config) -> int:
     console.print(
         f"\n[yellow]The following linters are not installed:[/yellow] {names}"
     )
+    console.print(_target_message(), style="dim")
     if not click.confirm("Install them now?", default=True):
         hint = format_install_hint([cls.package_name for cls in missing])
         console.print(
@@ -336,4 +338,15 @@ def _install_missing_linters(config: Config) -> int:
 
     names = ", ".join(cls.package_name for cls in missing)
     console.print(f"[yellow]Installing missing linters:[/yellow] {names}")
+    console.print(_target_message(), style="dim")
     return _install_linters(missing)
+
+
+def _target_message() -> str:
+    """Name the interpreter whose environment receives the installs.
+
+    Linters are installed into the environment Sanopy itself runs from,
+    which may be a global or pipx environment. Naming it lets the user
+    spot an unexpected target before packages land there.
+    """
+    return f"Target environment: {escape(sys.executable)}"
