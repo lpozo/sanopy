@@ -262,8 +262,8 @@ class SnippetProvider:
         )
 
 
-class SourceAnalyzer:
-    """Analyzes Python source code for semantic context and symbols."""
+class SourceAnalyzer:  # pylint: disable=too-few-public-methods
+    """Analyzes Python source code for its semantic context."""
 
     @staticmethod
     def find_context_bounds(
