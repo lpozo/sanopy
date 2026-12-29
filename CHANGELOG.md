@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - Added `.github/workflows/sanopy-scan.yml`, which installs the latest published Sanopy from PyPI and scans `src` and `tests` on pull requests and manual dispatch, excluding the dependency-audit linters `safety` and `pip-audit`.
