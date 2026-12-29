@@ -634,7 +634,7 @@ def test_scan_reporter_write_json_report(tmp_path, fake_result) -> None:
     """write_json_report saves results as valid JSON to the output path."""
     import json
 
-    from sanopy.cli.scan_handler import ScanReporter
+    from sanopy.cli.report import ScanReporter
 
     output = tmp_path / "out.json"
     reporter = ScanReporter([fake_result], tmp_path, output, ["testlinter"])
@@ -651,7 +651,7 @@ def test_scan_reporter_write_human_readable_report(
     tmp_path, fake_result, monkeypatch
 ) -> None:
     """write_human_readable_report writes a markdown file in the cwd."""
-    from sanopy.cli.scan_handler import ScanReporter
+    from sanopy.cli.report import ScanReporter
 
     output = tmp_path / "out.json"
     reporter = ScanReporter([fake_result], tmp_path, output, ["testlinter"])
@@ -670,7 +670,7 @@ def test_scan_reporter_write_human_readable_report(
 
 def test_scan_reporter_write_summary_report(tmp_path, fake_result) -> None:
     """write_summary_report prints the findings table."""
-    from sanopy.cli.scan_handler import ScanReporter
+    from sanopy.cli.report import ScanReporter
 
     output = tmp_path / "out.json"
     reporter = ScanReporter([fake_result], tmp_path, output, ["testlinter"])

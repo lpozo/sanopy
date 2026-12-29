@@ -61,7 +61,9 @@ sanopy init --only ruff,mypy --no-install
 ```
 
 `init` installs any selected linter that is not already available, into
-the same environment Sanopy runs from. The interactive flow asks first;
+the same environment Sanopy runs from. It prints that interpreter
+(`Target environment: ...`) before installing, so a global or pipx
+install target is visible. The interactive flow asks first;
 the non-interactive flow just does it, so pass `--no-install` if your
 pipeline manages dependencies itself. `init` exits `2` if an install
 fails, so a following `scan` will not run against a half-built
@@ -351,21 +353,19 @@ uv sync --dev --extra all
 The linters are optional extras, so a plain `uv sync` leaves them out and
 the self-scan below will not run.
 
-Run the checks:
+Run the checks (the full list, and what each CI job runs, is in
+[CONTRIBUTING.md](CONTRIBUTING.md)):
 
 ```bash
-uv run pytest                        # test suite
-uv run ruff check .                  # lint
-uv run ruff format --check .         # formatting
-uv run mypy src tests                # type check
-uv run pyright src tests             # type check
-uv run radon cc -n C src tests -s    # complexity
-uv run sanopy scan src tests         # dogfood: must report 0 findings
+uv run pytest --cov=sanopy --cov-fail-under=100   # tests, 100% coverage
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src tests
+uv run pyright src tests
+uv run sanopy scan src tests                      # dogfood: 0 findings
 ```
 
-CI also runs a `Sanopy Self-Scan` workflow that installs the latest
-published release from PyPI and scans `src` and `tests` with
-`--skip safety,pip-audit`.
+Pull requests run these checks in CI. A separate `Sanopy Self-Scan`
+workflow also scans with the latest published release from PyPI.
 
 See [AGENTS.md](AGENTS.md) for repo conventions and
 [docs/architecture.md](docs/architecture.md) for the module and data-flow map.

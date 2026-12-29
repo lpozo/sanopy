@@ -14,7 +14,7 @@ full list of non-obvious invariants.
 | Which linters are active? | `src/sanopy/cli/selection.py` |
 | How are linters invoked? | `src/sanopy/linters/base.py` (`resolve_command`) |
 | How does a finding get its snippet and context? | `src/sanopy/linters/context.py` |
-| How are linters discovered? | `src/sanopy/linters/__init__.py` |
+| How are linters registered? | `src/sanopy/linters/__init__.py` (`LINTER_MAP`) |
 
 ## Data flow
 
@@ -40,13 +40,13 @@ full list of non-obvious invariants.
 | `src/sanopy/cli/init_handler.py` | Interactive/non-interactive `init` flow |
 | `src/sanopy/cli/scan_handler.py` | `preflight()` and per-target scan orchestration |
 | `src/sanopy/cli/selection.py` | The single owner of linter selection |
-| `src/sanopy/cli/reporter.py` | Severity bucketing and JSON envelope |
+| `src/sanopy/cli/report.py` | `ScanReporter`: severity bucketing, JSON envelope, Markdown and summary output |
 | `src/sanopy/cli/ui.py` | `console` (stdout) and `err_console` (stderr) |
 | `src/sanopy/config.py` | Read-only load, atomic save, defaults, normalization |
 | `src/sanopy/linters/base.py` | `BaseLinter`, command resolution, install, timeout |
 | `src/sanopy/linters/engine.py` | Async execution and per-instance temp cleanup |
 | `src/sanopy/linters/config_discovery.py` | Local config discovery and materialization |
-| `src/sanopy/linters/<name>.py` | One adapter per linter; auto-registered |
+| `src/sanopy/linters/<name>.py` | One adapter per linter; registered in `LINTER_MAP` |
 | `src/sanopy/linters/context.py` | File reads, AST/block cache, snippet extraction |
 | `src/sanopy/render.py` | Terminal rendering of the JSON report |
 
@@ -57,8 +57,9 @@ full list of non-obvious invariants.
 - `build_command()[0]` must equal `package_name`; `run()` drops that element
   and lets `resolve_command()` supply the executable.
 - A linter subclass with its own `__init__` must call `super().__init__()`.
-- Adding a linter module under `src/sanopy/linters/` auto-registers it in
-  `LINTER_MAP`. Also add its own extra and its name in the `all` extra.
+- Adding a linter means importing it and listing it in `LINTER_MAP`
+  (`src/sanopy/linters/__init__.py`). Also add its own extra and its name in
+  the `all` extra. The registry test fails if a linter module is unlisted.
 - stdout carries the JSON document only. Use `err_console` or `logging` for
   everything else, and escape interpolated text with `rich.markup.escape`.
 - An empty active linter set is an error, not a clean scan.

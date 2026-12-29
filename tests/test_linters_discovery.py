@@ -1,10 +1,9 @@
-"""Tests for dynamic linter discovery in the sanopy.linters package."""
+"""Tests for the explicit linter registry in sanopy.linters."""
 
 import importlib
-from typing import Any
+import pkgutil
 
-import pytest
-
+import sanopy.linters as linters_pkg
 from sanopy.linters import LINTER_MAP, BaseLinter
 
 KNOWN_LINTER_NAMES = {
@@ -20,55 +19,54 @@ KNOWN_LINTER_NAMES = {
     "vulture",
 }
 
+# Modules in the package that are infrastructure, not linter adapters.
+NON_LINTER_MODULES = {
+    "base",
+    "engine",
+    "result",
+    "context",
+    "config_discovery",
+}
 
-def test_discovery_finds_every_linter() -> None:
+
+def test_registry_contains_exactly_the_shipped_linters() -> None:
     """The public map contains exactly the shipped linters."""
     assert set(LINTER_MAP) == KNOWN_LINTER_NAMES
     assert all(issubclass(cls, BaseLinter) for cls in LINTER_MAP.values())
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [
-        pytest.param(ImportError("broken"), id="import-error"),
-        pytest.param(AttributeError("missing"), id="attribute-error"),
-    ],
-)
-def test_discovery_skips_failing_module(mocker, exc: Exception) -> None:
-    """A module that fails to import is skipped rather than fatal.
+def test_registry_order_is_alphabetical() -> None:
+    """Resolved run order is stable and alphabetical by linter name."""
+    assert list(LINTER_MAP) == sorted(LINTER_MAP)
 
-    Reloading the package re-runs discovery through the public module
-    surface; one linter module raising ImportError (or AttributeError
-    while its attributes are scanned) must not abort discovery of the
-    others. The reload is restored afterwards so later tests see the
-    complete map.
+
+def test_every_linter_module_is_registered() -> None:
+    """A linter module that is not in LINTER_MAP fails the suite.
+
+    Registration is explicit, so forgetting an entry would otherwise
+    silently drop the linter from every scan.
     """
-    linters_pkg = importlib.import_module("sanopy.linters")
-    real_import = importlib.import_module
-
-    def _fail_one(name: str, *args: Any, **kwargs: Any) -> Any:
-        if name == "sanopy.linters.ruff":
-            raise exc
-        return real_import(name, *args, **kwargs)
-
-    patcher = mocker.patch(
-        "sanopy.linters.importlib.import_module",
-        side_effect=_fail_one,
-    )
-    try:
-        reloaded = importlib.reload(linters_pkg)
-        assert "ruff" not in reloaded.LINTER_MAP
-        assert "mypy" in reloaded.LINTER_MAP
-    finally:
-        patcher.stop()
-        importlib.reload(linters_pkg)
+    registered = set(LINTER_MAP.values())
+    for info in pkgutil.iter_modules(linters_pkg.__path__):
+        if info.ispkg or info.name in NON_LINTER_MODULES:
+            continue
+        module = importlib.import_module(f"sanopy.linters.{info.name}")
+        for attr in vars(module).values():
+            if (
+                isinstance(attr, type)
+                and issubclass(attr, BaseLinter)
+                and attr is not BaseLinter
+                and attr.__module__ == module.__name__
+            ):
+                assert attr in registered, (
+                    f"{attr.__name__} in sanopy.linters.{info.name} "
+                    "is not registered in LINTER_MAP"
+                )
 
 
 def test_package_exports_only_public_names() -> None:
-    """The package exposes only the documented public API."""
-    from sanopy import linters
-
-    assert linters.__all__ == [
+    """__all__ is the documented public API; linter classes stay out."""
+    assert linters_pkg.__all__ == [
         "BaseLinter",
         "Engine",
         "LinterResult",
@@ -86,4 +84,4 @@ def test_package_exports_only_public_names() -> None:
         "SafetyLinter",
         "PipAuditLinter",
     ):
-        assert not hasattr(linters, name)
+        assert name not in linters_pkg.__all__

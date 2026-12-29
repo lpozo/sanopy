@@ -1,6 +1,7 @@
 """Tests for the `init` command's install flow."""
 # pylint: disable=redefined-outer-name
 
+import sys
 from unittest.mock import MagicMock
 
 import pytest
@@ -251,3 +252,17 @@ def test_init_config_load_failures(
 
     assert result.exit_code == 0
     assert ("overwrite" in result.stderr) is expect_warning
+
+
+def test_init_names_install_target_before_installing(mocker) -> None:
+    """Non-interactive install announces the interpreter it writes to."""
+    runner = CliRunner()
+    _patch_init_env(mocker, missing=("ruff",))
+
+    result = runner.invoke(main, ["init", "--only", "ruff"])
+
+    assert result.exit_code == 0
+    assert f"Target environment: {sys.executable}" in result.stdout
+    assert result.stdout.index("Target environment") < result.stdout.index(
+        "ruff installed"
+    )
