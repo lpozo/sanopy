@@ -6,55 +6,11 @@ Sanopy is a Python 3.12 CLI that runs many linters concurrently and emits findin
 
 ## Commands
 
-All commands run through `uv run`. CI runs `ruff check`, `ruff format --check`, `pytest`, and a separate `Sanopy Self-Scan` workflow that installs the latest published Sanopy from PyPI and scans `src tests --skip safety,pip-audit`. Direct `mypy`/`pyright`/`radon` invocations and the full dependency audit remain local/manual.
+Run everything through `uv run`; the full command list and CI mapping live in [CONTRIBUTING.md](CONTRIBUTING.md). After changing code, run the full set: tests → ruff → mypy → pyright → radon → self-scan. The self-scan (`uv run sanopy scan src tests`) must report **0 findings**.
 
-```bash
-uv run pytest                                # full suite
-uv run pytest tests/test_config.py -q        # single file
-uv run ruff check .
-uv run ruff format --check .                 # fix with: uv run ruff format .
-uv run mypy src tests                        # strict (tests relaxed via pyproject overrides)
-uv run pyright src tests
-uv run radon cc -n C src tests -s            # no function may rank C or above
-uv run sanopy scan src tests                 # self-scan; must exit 0 with 0 findings
-```
+## Development and Git Flow
 
-Linter dependencies are optional extras (`[project.optional-dependencies]`).
-The base install only includes `click` and `rich`. For the self-scan and
-full test suite, install with all extras:
-
-```bash
-uv sync --dev --extra all
-```
-
-After changing code, run the full set: tests → ruff → mypy → pyright → radon → self-scan. Verify, don't assume — the self-scan is the check most likely to catch a regression the others miss.
-
-## Git Flow
-
-This repo follows Git Flow. The rule that matters above all: **`main` only ever receives release branches, so it always equals the latest released code — all non-release work goes through `develop`.**
-
-Feature branches branch off `develop` and PR into `develop`, never `main`:
-
-```bash
-# Feature work — branch off develop, PR into develop
-git checkout -b feat/<name> develop
-git push -u origin feat/<name>
-gh pr create --base develop
-```
-
-Releases are the only exception. Cut a release branch off `develop`, bump the version there, and PR it into `main`:
-
-```bash
-# Release — branch off develop, bump version, PR into main
-git checkout -b release/vX.Y.Z develop
-# bump version in pyproject.toml, sync uv.lock, move CHANGELOG [Unreleased] entries under [X.Y.Z]
-git push -u origin release/vX.Y.Z
-gh pr create --base main
-```
-
-Because `publish.yml` fires on every PR merged into `main`, anything merged to `main` ships — keep non-release work off it. After each release, merge `main` back into `develop` so the version bump lands there too.
-
-`gh pr create` and the GitHub web UI default to the repository's default branch, so pass `--base` explicitly to point a PR at the right base.
+Commands, CI mapping, and the release process are in [CONTRIBUTING.md](CONTRIBUTING.md). The rule that matters above all: **`main` only ever receives release branches; all non-release work branches off and PRs into `develop`.** Always pass `--base` explicitly to `gh pr create`, since it defaults to `main`.
 
 ## Architecture
 
@@ -96,7 +52,7 @@ Because `publish.yml` fires on every PR merged into `main`, anything merged to `
 
 - Conventional commit messages (`feat:`, `fix:`, `docs:`, `chore:`, often scoped, e.g. `feat(config):`), feature branch per change, PR merged into `develop`.
 - **Keep docs in step with behavior.** If a change alters the CLI contract (exit codes, output streams, config handling, how linters are located), update this file, `README.md`, and `CHANGELOG.md` in the same change. Skipping this is what let `.github/copilot-instructions.md` drift into describing a linter-invocation strategy that had already been replaced.
-- Releases are **automated** by `.github/workflows/publish.yml`: merging a release PR into `main` builds, publishes to PyPI (Trusted Publishing), then pushes a `v<version>` tag and creates the GitHub Release. The only manual step is cutting the release branch and bumping the version there — see **Git Flow** above. Never publish by hand — it collides with Trusted Publishing and leaves the release untagged.
+- Releases are **automated** by `.github/workflows/publish.yml`: merging a release PR into `main` builds, publishes to PyPI (Trusted Publishing), then pushes a `v<version>` tag and creates the GitHub Release. The only manual step is cutting the release branch and bumping the version there — see [CONTRIBUTING.md](CONTRIBUTING.md#git-flow). Never publish by hand — it collides with Trusted Publishing and leaves the release untagged.
 - Adding a linter means adding its module, its `_LINTER_CLASSES` entry, and **two** entries to `[project.optional-dependencies]`: its own extra and its name inside the `all` extra. A missing `all` entry would silently ship an `sanopy[all]` that cannot run the full set (`tests/test_cli_selection.py` enforces both).
 - Python 3.12 (`requires-python = ">=3.12"`); new code should keep 100% coverage of src type-checked under strict mypy.
 - Running linters (ruff, pylint, bandit, mypy, pyright, semgrep, vulture, radon, safety, pip-audit) are **optional extras**, not runtime dependencies — the base install is `click` + `rich` only. They are run as subprocesses, never imported as tools. CI uses `uv sync --dev --extra all`.
@@ -105,6 +61,7 @@ Because `publish.yml` fires on every PR merged into `main`, anything merged to `
 
 ## Documentation
 
+- `CONTRIBUTING.md` — developer setup, the check commands and CI mapping, Git Flow, and the release process.
 - `README.md` — the user-facing manual: installation, CLI usage, exit codes, linter filtering and precedence, how linters are located, supported linters, configuration, troubleshooting.
 - `docs/architecture.md` — compact module/data-flow map for contributors and AI agents. `AGENTS.md` remains the binding rules file.
 - `CHANGELOG.md` — notable behavior changes, Keep a Changelog format. New work goes under `[Unreleased]`.
