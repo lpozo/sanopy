@@ -1,20 +1,14 @@
-"""Context extraction and project summary utilities for linters."""
+"""Context extraction utilities for linters."""
 
 import ast
-import tomllib
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
 
 __all__ = [
     "CONTENT_NOT_SUPPLIED",
     "ContentArg",
     "ContentCache",
-    "ProjectScanner",
-    "ProjectSummary",
     "SnippetProvider",
     "SourceAnalyzer",
-    "SymbolInfo",
     "get_linter_context",
     "read_file_content",
 ]
@@ -33,23 +27,6 @@ CONTENT_NOT_SUPPLIED = _ContentNotSupplied()
 
 #: Value accepted by the ``content`` parameter of the context helpers.
 type ContentArg = str | None | _ContentNotSupplied
-
-
-@dataclass
-class SymbolInfo:
-    """Information about a public symbol (class or function).
-
-    Attributes:
-        name: The unqualified symbol name.
-        kind: Either ``"class"`` or ``"function"``.
-        line: The 1-indexed line where the symbol is defined.
-        file_path: Path to the file containing the symbol.
-    """
-
-    name: str
-    kind: Literal["class", "function"]
-    line: int
-    file_path: Path
 
 
 def read_file_content(file_path: Path) -> str | None:
@@ -225,22 +202,6 @@ def _resolve_content(file_path: Path, content: ContentArg) -> str | None:
     return content
 
 
-@dataclass
-class ProjectSummary:
-    """Compact summary of a target project.
-
-    Attributes:
-        file_tree: Relative path strings for discovered Python files.
-        public_symbols: Top-level public classes and functions found.
-        target_config: Parsed linter configuration sections from
-            ``pyproject.toml``, keyed by tool name (e.g., ``"ruff"``).
-    """
-
-    file_tree: list[str] = field(default_factory=list)
-    public_symbols: list[SymbolInfo] = field(default_factory=list)
-    target_config: dict[str, Any] = field(default_factory=dict)
-
-
 class SnippetProvider:
     """Handles extraction and formatting of code snippets."""
 
@@ -327,95 +288,6 @@ class SourceAnalyzer:
             return 0, "unknown context"
 
         return _ParsedFile(content).find_context_bounds(line_start)
-
-    @staticmethod
-    def extract_symbols(
-        file_path: Path, root_path: Path | None = None
-    ) -> list[SymbolInfo]:
-        """Extract top-level public classes and functions from a file.
-
-        Args:
-            file_path: Path to the .py file.
-            root_path: Optional project root for relative paths.
-
-        Returns:
-            List of SymbolInfo objects (limit 10).
-        """
-        symbols = []
-        try:
-            content = file_path.read_text(encoding="utf-8")
-            tree = ast.parse(content)
-            for node in tree.body:
-                if isinstance(
-                    node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-                ) and not node.name.startswith("_"):
-                    kind: Literal["class", "function"] = (
-                        "class"
-                        if isinstance(node, ast.ClassDef)
-                        else "function"
-                    )
-                    symbols.append(
-                        SymbolInfo(
-                            name=node.name,
-                            kind=kind,
-                            line=node.lineno,
-                            file_path=file_path.relative_to(root_path)
-                            if root_path
-                            else file_path,
-                        )
-                    )
-        except (OSError, UnicodeDecodeError, SyntaxError):
-            pass
-        return symbols[:10]
-
-
-class ProjectScanner:
-    """Scans projects to generate compact context summaries."""
-
-    @staticmethod
-    def scan_project(target_path: Path) -> ProjectSummary:
-        """Generate a compact summary of the target project."""
-        summary = ProjectSummary()
-        if target_path.is_file():
-            summary.file_tree = [target_path.name]
-            summary.public_symbols.extend(
-                SourceAnalyzer.extract_symbols(target_path)
-            )
-            return summary
-
-        summary.target_config = ProjectScanner.parse_config(target_path)
-        python_files = list(target_path.rglob("*.py"))
-        target_files = sorted(python_files)[:50]
-
-        for py_file in target_files:
-            rel_path = py_file.relative_to(target_path)
-            summary.file_tree.append(str(rel_path))
-
-            if "__init__" not in py_file.name:
-                summary.public_symbols.extend(
-                    SourceAnalyzer.extract_symbols(py_file, target_path)
-                )
-
-        return summary
-
-    @staticmethod
-    def parse_config(target_path: Path) -> dict[str, Any]:
-        """Search for and parse linter configurations from pyproject.toml."""
-        config_data: dict[str, Any] = {}
-        pyproject = target_path / "pyproject.toml"
-
-        if pyproject.is_file():
-            try:
-                with pyproject.open("rb") as f:
-                    data = tomllib.load(f)
-                    tool = data.get("tool", {})
-                    for key in ["ruff", "pylint", "mypy", "vulture"]:
-                        if key in tool:
-                            config_data[key] = tool[key]
-            except (OSError, ValueError):
-                pass
-
-        return config_data
 
 
 def get_linter_context(

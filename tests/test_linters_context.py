@@ -1,4 +1,4 @@
-"""Tests for context extraction and project scanning."""
+"""Tests for context extraction."""
 
 import ast
 from pathlib import Path
@@ -9,7 +9,6 @@ from sanopy.linters import context as context_module
 from sanopy.linters.context import (
     CONTENT_NOT_SUPPLIED,
     ContentCache,
-    ProjectScanner,
     SnippetProvider,
     SourceAnalyzer,
     get_linter_context,
@@ -265,174 +264,6 @@ def test_find_context_bounds_fallback_skips_lines_beyond_file(
 
     assert idx == 39
     assert "in module scope" in info
-
-
-@pytest.mark.parametrize(
-    "content, expected_names, expected_kinds",
-    [
-        # Public symbols only; private ones are skipped
-        (
-            "class PublicClass:\n    pass\n\ndef public_func():\n    pass\n\n"
-            "def _private():\n    pass\n",
-            ["PublicClass", "public_func"],
-            ["class", "function"],
-        ),
-        # Async functions are discovered
-        ("async def my_async():\n    pass\n", ["my_async"], ["function"]),
-        # Methods are not top-level symbols
-        ("class A:\n    def m(self):\n        pass\n", ["A"], ["class"]),
-        # Empty and non-symbol files yield no symbols
-        ("", [], []),
-        ("import os\n", [], []),
-        # Invalid syntax yields no symbols
-        ("def broken(:\n", [], []),
-    ],
-)
-def test_extract_symbols(
-    tmp_path,
-    content: str,
-    expected_names: list[str],
-    expected_kinds: list[str],
-) -> None:
-    """Test extraction of top-level public symbols."""
-    test_file = _write(tmp_path, "syms.py", content)
-
-    symbols = SourceAnalyzer.extract_symbols(test_file)
-
-    assert [s.name for s in symbols] == expected_names
-    assert [s.kind for s in symbols] == expected_kinds
-
-
-def test_extract_symbols_capped_at_ten(tmp_path) -> None:
-    """Test that symbol extraction is limited to ten symbols."""
-    lines = "\n".join(f"def f{i}():\n    pass" for i in range(12))
-    test_file = _write(tmp_path, "many.py", lines)
-
-    symbols = SourceAnalyzer.extract_symbols(test_file)
-
-    assert len(symbols) == 10
-
-
-def test_extract_symbols_relative_path(tmp_path) -> None:
-    """Test that a root path produces relative symbol file paths."""
-    test_file = _write(tmp_path, "app.py", "def main(): pass\n")
-
-    symbols = SourceAnalyzer.extract_symbols(test_file, root_path=tmp_path)
-
-    assert symbols[0].file_path == Path("app.py")
-
-
-def test_extract_symbols_binary_file(tmp_path) -> None:
-    """Test symbol extraction from a non-UTF-8 file yields no symbols."""
-    test_file = tmp_path / "binary.py"
-    test_file.write_bytes(b"\xff\xfe\xfd")
-
-    assert not SourceAnalyzer.extract_symbols(test_file)
-
-
-@pytest.mark.parametrize(
-    "files, expected_tree, expected_symbols, expected_config_keys",
-    [
-        (
-            {
-                "app.py": "def main(): pass\n",
-                "utils.py": "def helper(): pass\n",
-                "pyproject.toml": '[tool.ruff]\nignore = ["E501"]\n',
-            },
-            ["app.py", "utils.py"],
-            ["main", "helper"],
-            ["ruff"],
-        ),
-        (
-            {"app.py": "x = 1\n"},
-            ["app.py"],
-            [],
-            [],
-        ),
-    ],
-)
-def test_project_scanner_scan_directory(
-    tmp_path,
-    files: dict[str, str],
-    expected_tree: list[str],
-    expected_symbols: list[str],
-    expected_config_keys: list[str],
-) -> None:
-    """Test scanning a project directory."""
-    project = tmp_path / "my_project"
-    project.mkdir()
-    for name, content in files.items():
-        (project / name).write_text(content, encoding="utf-8")
-
-    summary = ProjectScanner.scan_project(project)
-
-    assert summary.file_tree == expected_tree
-    assert [s.name for s in summary.public_symbols] == expected_symbols
-    for key in expected_config_keys:
-        assert key in summary.target_config
-
-
-def test_project_scanner_scan_single_file(tmp_path) -> None:
-    """Test scanning a single file instead of a directory."""
-    test_file = _write(tmp_path, "app.py", "def main(): pass\n")
-
-    summary = ProjectScanner.scan_project(test_file)
-
-    assert summary.file_tree == ["app.py"]
-    assert [s.name for s in summary.public_symbols] == ["main"]
-
-
-def test_project_scanner_scan_empty_directory(tmp_path) -> None:
-    """Test scanning an empty directory."""
-    summary = ProjectScanner.scan_project(tmp_path)
-
-    assert not summary.file_tree
-    assert not summary.public_symbols
-    assert not summary.target_config
-
-
-@pytest.mark.parametrize(
-    "toml_content, expected_keys, unexpected_keys",
-    [
-        (
-            '[tool.pylint]\nmax-line-length = 88\n[tool.other]\nkey = "val"',
-            ["pylint"],
-            ["other"],
-        ),
-        (
-            "[tool.ruff]\nignore = ['E501']\n"
-            "[tool.mypy]\nstrict = true\n"
-            "[tool.vulture]\nignore_names = []\n"
-            "[tool.bandit]\nx = 1\n",
-            ["ruff", "mypy", "vulture"],
-            ["bandit"],
-        ),
-        # Invalid TOML is ignored
-        ("not: valid: toml [[[", [], []),
-        # Empty file
-        ("", [], []),
-    ],
-)
-def test_project_scanner_parse_config(
-    tmp_path,
-    toml_content: str,
-    expected_keys: list[str],
-    unexpected_keys: list[str],
-) -> None:
-    """Test parsing linter sections from pyproject.toml."""
-    (tmp_path / "pyproject.toml").write_text(toml_content, encoding="utf-8")
-
-    config = ProjectScanner.parse_config(tmp_path)
-
-    for key in expected_keys:
-        assert key in config
-    for key in unexpected_keys:
-        assert key not in config
-
-
-def test_project_scanner_parse_config_missing_file(tmp_path) -> None:
-    """Test parsing config when pyproject.toml does not exist."""
-    assert not ProjectScanner.parse_config(tmp_path)
 
 
 @pytest.mark.parametrize(
