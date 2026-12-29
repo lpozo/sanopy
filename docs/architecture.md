@@ -40,7 +40,7 @@ full list of non-obvious invariants.
 | `src/sanopy/cli/init_handler.py` | Interactive/non-interactive `init` flow |
 | `src/sanopy/cli/scan_handler.py` | `preflight()` and per-target scan orchestration |
 | `src/sanopy/cli/selection.py` | The single owner of linter selection |
-| `src/sanopy/cli/reporter.py` | Severity bucketing and JSON envelope |
+| `src/sanopy/cli/report.py` | `ScanReporter`: severity bucketing, JSON envelope, Markdown and summary output |
 | `src/sanopy/cli/ui.py` | `console` (stdout) and `err_console` (stderr) |
 | `src/sanopy/config.py` | Read-only load, atomic save, defaults, normalization |
 | `src/sanopy/linters/base.py` | `BaseLinter`, command resolution, install, timeout |

@@ -59,6 +59,7 @@ Because `publish.yml` fires on every PR merged into `main`, anything merged to `
 ## Architecture
 
 - `src/sanopy/cli/cli.py` — click entrypoint (`sanopy` / `python -m sanopy`). Two commands: `init`, `scan`. `scan` exits `0` clean, `1` when findings exist, and `2` when it could not run at all: missing or invalid config, a missing linter, filters selecting no linters, or an unexpected error. `init` exits `2` if an install fails. Multi-target scans share one `asyncio.Semaphore` (governed by `CONCURRENT_SUBPROCESSES`, default 10) to cap concurrent linter subprocesses, and `_merge_payloads` folds each target's JSON into one document with `run.active_linters` set to the order-preserving union across targets.
+- `src/sanopy/cli/report.py` — `ScanReporter`: severity bucketing (`_RAW_TO_SEVERITY_BUCKET`), JSON envelope, Markdown and summary output. Imported by `scan_handler`; tests import it from here.
 - `src/sanopy/cli/scan_handler.py` — `preflight()` runs **once per invocation** from `cli.scan` (config guard → load → resolve linters → non-empty guard → availability check) and returns `(config, active_linters)`; `handle_scan` receives both and only scans. Keep new run-level guards in `preflight`, not `handle_scan`, or a multi-target scan reports them once per target. Both guards exit `2`.
 - `src/sanopy/cli/selection.py` — `parse_linter_names`, `resolve_active_linters`, `format_install_hint`. The single owner of "which linters are active".
 - `src/sanopy/cli/ui.py` — `console` (stdout, JSON payload only) and `err_console` (stderr, everything else).
