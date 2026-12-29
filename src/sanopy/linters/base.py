@@ -178,7 +178,7 @@ class BaseLinter(abc.ABC):
             ]
         else:
             cmd = [sys.executable, "-m", "pip", "install", cls.package_name]
-        result = subprocess.run(  # nosec B603
+        result = subprocess.run(  # nosec B603 # noqa: S603
             cmd, capture_output=True, text=True, check=False
         )
         return InstallResult(
