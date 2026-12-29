@@ -51,5 +51,85 @@ jobs:
       - name: Install dependencies
         run: uv sync --dev --extra all
 
-      - name: Run tests with pytest
-        run: uv run pytest
+      - name: Run tests with pytest and enforce 100% coverage
+        run: >-
+          uv run pytest --cov=sanopy --cov-report=term-missing
+          --cov-fail-under=100
+
+  typecheck:
+    name: Type Check (mypy, pyright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-path: "uv.lock"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: ".python-version"
+
+      - name: Install dependencies
+        run: uv sync --dev --extra all
+
+      - name: Type check with mypy
+        run: uv run mypy src tests
+
+      - name: Type check with pyright
+        run: uv run pyright src tests
+
+  complexity:
+    name: Cyclomatic Complexity (radon)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-path: "uv.lock"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: ".python-version"
+
+      - name: Install dependencies
+        run: uv sync --dev --extra all
+
+      # radon exits 0 even when it reports rank C or worse, so fail on output.
+      - name: Fail on functions ranked C or worse
+        run: |
+          report="$(uv run radon cc -n C src tests)"
+          if [ -n "$report" ]; then
+            echo "$report"
+            exit 1
+          fi
+
+  self-scan:
+    name: Self-Scan (this branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-path: "uv.lock"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: ".python-version"
+
+      - name: Install dependencies
+        run: uv sync --dev --extra all
+
+      - name: Scan this branch with Sanopy
+        run: uv run sanopy scan src tests --skip safety,pip-audit

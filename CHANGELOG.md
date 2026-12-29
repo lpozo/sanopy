@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+### Added
+
+- Added `.github/workflows/sanopy-scan.yml`, which installs the latest published Sanopy from PyPI and scans `src` and `tests` on pull requests and manual dispatch, excluding the dependency-audit linters `safety` and `pip-audit`.
+- Added `CONTRIBUTING.md` with the development setup, check commands, CI mapping, Git Flow, and release process. The Git Flow and command sections moved out of `AGENTS.md`.
+- The `PR Checks` workflow now enforces 100% line coverage, and runs mypy, pyright, a radon complexity gate (fails on any rank C or worse), and a self-scan of the branch.
+- `sanopy init` prints `Target environment: <interpreter>` before it installs linters, so the install destination is visible.
+- Enabled ruff's security (`S`) rules.
+
+### Changed
+
+- Linters are registered explicitly in `LINTER_MAP` (`src/sanopy/linters/__init__.py`) instead of being discovered by scanning the package. A broken linter module now raises its import error rather than disappearing from every scan. Run order is unchanged.
+- `ScanReporter` moved from `sanopy.cli.scan_handler` to `sanopy.cli.report`.
+
+### Removed
+
+- Removed the unused `ProjectScanner`, `ProjectSummary`, `SymbolInfo`, and `SourceAnalyzer.extract_symbols` from `sanopy.linters.context`. Nothing in the scan path called them.
+
 ## [0.3.1] - 2026-11-25
 
 ### Added

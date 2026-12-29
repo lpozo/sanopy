@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from sanopy.cli.scan_handler import ScanReporter
+from sanopy.cli.report import ScanReporter
 from sanopy.linters.result import LinterResult
 
 

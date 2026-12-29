@@ -1,58 +1,40 @@
-"""Linter discovery and management package."""
+"""Linter registry and public exports for the linters package.
 
-import importlib
-import pkgutil
-from pathlib import Path
+Every linter is registered explicitly in ``LINTER_MAP``. A linter module
+that is not listed here is never run, and the test suite fails if a
+linter module exists without an entry (see ``tests/test_linters_discovery``).
+"""
 
+from sanopy.linters.bandit import BanditLinter
 from sanopy.linters.base import BaseLinter
 from sanopy.linters.engine import Engine
+from sanopy.linters.mypy import MyPyLinter
+from sanopy.linters.pip_audit import PipAuditLinter
+from sanopy.linters.pylint import PylintLinter
+from sanopy.linters.pyright import PyrightLinter
+from sanopy.linters.radon import RadonLinter
 from sanopy.linters.result import LinterResult
+from sanopy.linters.ruff import RuffLinter
+from sanopy.linters.safety import SafetyLinter
+from sanopy.linters.semgrep import SemgrepLinter
+from sanopy.linters.vulture import VultureLinter
 
+_LINTER_CLASSES: tuple[type[BaseLinter], ...] = (
+    BanditLinter,
+    MyPyLinter,
+    PipAuditLinter,
+    PylintLinter,
+    PyrightLinter,
+    RadonLinter,
+    RuffLinter,
+    SafetyLinter,
+    SemgrepLinter,
+    VultureLinter,
+)
 
-def _discover_linters() -> dict[str, type[BaseLinter]]:
-    """Dynamically discover all BaseLinter subclasses in this package.
+# Keyed by lowercase linter name. Order is the resolved run order.
+LINTER_MAP: dict[str, type[BaseLinter]] = {
+    cls.name.lower(): cls for cls in _LINTER_CLASSES
+}
 
-    Iterates through all modules in the current package and identifies
-    classes that inherit from BaseLinter (excluding BaseLinter itself).
-
-    Returns:
-        A dictionary mapping lowercase linter names to their classes.
-    """
-    linter_map: dict[str, type[BaseLinter]] = {}
-    package_path = [str(Path(__file__).parent)]
-
-    for _, module_name, is_pkg in pkgutil.iter_modules(package_path):
-        if is_pkg or module_name in (
-            "base",
-            "engine",
-            "result",
-            "context",
-            "config_discovery",
-        ):
-            continue
-
-        try:
-            # module_name comes from pkgutil.iter_modules() over this
-            # package's own directory, so it is never user-controlled.
-            module = importlib.import_module(  # nosemgrep
-                f"sanopy.linters.{module_name}"
-            )
-            for attr_name in dir(module):
-                attr = getattr(module, attr_name)
-                if (
-                    isinstance(attr, type)
-                    and issubclass(attr, BaseLinter)
-                    and attr is not BaseLinter
-                ):
-                    linter_map[attr.name.lower()] = attr
-        except (ImportError, AttributeError):
-            continue
-
-    return linter_map
-
-
-# Build the dynamic map
-LINTER_MAP = _discover_linters()
-
-# Export core classes and the map
 __all__ = ["BaseLinter", "Engine", "LinterResult", "LINTER_MAP"]

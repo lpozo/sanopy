@@ -1,0 +1,32 @@
+name: Sanopy Self-Scan
+
+on:
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan codebase with latest Sanopy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: ".python-version"
+
+      # The scanned code imports its test dependencies (pytest, etc.). Without
+      # them mypy and pylint report unresolved imports and drown the real results.
+      - name: Install latest Sanopy and the project's test dependencies
+        run: >-
+          python -m pip install --upgrade 'sanopy[all]'
+          'pytest>=9.0.3' pytest-asyncio pytest-mock pytest-timeout
+          pytest-cov responses
+
+      - name: Scan codebase
+        run: sanopy scan src tests --skip safety,pip-audit
